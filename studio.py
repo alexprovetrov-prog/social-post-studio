@@ -112,9 +112,14 @@ def add_bundle(db, bundle):
         if pair in seen:
             raise ValueError("Повтор площадки и адресата в пакете.")
         seen.add(pair)
-        rows.append((uuid.uuid4().hex[:12], platform, destination, body, due, "draft", utcnow().isoformat()))
+        target_due = parse_date(target["due"]) if "due" in target else due
+        paths = target.get("media", bundle.get("media", []))
+        if not isinstance(paths, list) or not all(isinstance(p, str) for p in paths):
+            raise ValueError("media должен быть списком путей к файлам.")
+        files = json.dumps(media_paths(paths), ensure_ascii=False)
+        rows.append((uuid.uuid4().hex[:12], platform, destination, body, target_due, "draft", utcnow().isoformat(), files))
     with db:
-        db.executemany("INSERT INTO posts(id,platform,destination,body,due,status,created) VALUES(?,?,?,?,?,?,?)", rows)
+        db.executemany("INSERT INTO posts(id,platform,destination,body,due,status,created,media) VALUES(?,?,?,?,?,?,?,?)", rows)
     return [r[0] for r in rows]
 
 def edit(db, key, body):
