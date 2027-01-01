@@ -74,6 +74,27 @@ class StudioTests(unittest.TestCase):
         send = Mock()
         with self.assertRaises(ValueError): s.publish(self.db, key, "PUBLISH "+key, {}, send)
         send.assert_not_called()
+    def test_page_form_and_escaping(self):
+        from html.parser import HTMLParser
+        class FormParser(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.csrf = None
+                self.options = []
+            def handle_starttag(self, tag, attrs):
+                data = dict(attrs)
+                if tag == "input" and data.get("name") == "csrf":
+                    self.csrf = data.get("value")
+            def handle_data(self, data):
+                if data in s.PLATFORMS:
+                    self.options.append(data)
+        page = s.render_page([{"id":"123", "platform":"vk", "status":"draft",
+                               "destination":"<x>", "body":"<script>x</script>"}], "TOKEN")
+        parser = FormParser()
+        parser.feed(page)
+        self.assertEqual(parser.csrf, "TOKEN")
+        self.assertEqual(set(parser.options), set(s.PLATFORMS))
+        self.assertNotIn("<script>x</script>", page)
     def test_validation(self):
         with self.assertRaises(ValueError): s.add(self.db, "mastodon", "", "x"*501)
         with self.assertRaises(ValueError): s.add(self.db, "telegram", "oops", "text")
