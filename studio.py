@@ -284,6 +284,13 @@ textarea,input{width:100%%}button{background:#185947;color:white;cursor:pointer}
 <label>Не раньше (ISO 8601 с часовым поясом; необязательно)<input name="due" placeholder="2027-01-02T10:00:00+03:00"></label>
 <button>Сохранить черновик</button></form></section><h2>Очередь</h2>%s</html>"""
 
+def render_page(posts, csrf):
+    articles = "".join("<article><strong>" + html.escape(p["id"] + " · " + p["platform"] + " · " + p["status"]) +
+                       "</strong><p>" + html.escape(p["destination"]) + "</p><pre>" +
+                       html.escape(p["body"]) + "</pre></article>" for p in posts)
+    options = "".join("<option>" + html.escape(p) + "</option>" for p in PLATFORMS)
+    return PAGE % ("", csrf, options, articles or "<p>Пока пусто.</p>")
+
 def serve(db, port):
     csrf = secrets.token_urlsafe(32)
     class Handler(BaseHTTPRequestHandler):
@@ -295,11 +302,7 @@ def serve(db, port):
                 self.send_error(403); return
             if self.path != "/":
                 self.send_error(404); return
-            articles = "".join("<article><strong>" + html.escape(p["id"] + " · " + p["platform"] + " · " + p["status"]) +
-                               "</strong><p>" + html.escape(p["destination"]) + "</p><pre>" +
-                               html.escape(p["body"]) + "</pre></article>" for p in export(db))
-            options = "".join("<option>" + p + "</option>" for p in PLATFORMS)
-            body = (PAGE % ("", options, csrf, articles or "<p>Пока пусто.</p>")).encode()
+            body = render_page(export(db), csrf).encode("utf-8")
             self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Cache-Control", "no-store"); self.end_headers(); self.wfile.write(body)
         def do_POST(self):
