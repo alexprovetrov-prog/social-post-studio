@@ -74,6 +74,22 @@ class StudioTests(unittest.TestCase):
         send = Mock()
         with self.assertRaises(ValueError): s.publish(self.db, key, "PUBLISH "+key, {}, send)
         send.assert_not_called()
+    def test_missing_remote_id_blocks_retry(self):
+        key = s.add(self.db, "telegram", "@mychannel", "hello")
+        send = Mock(return_value={"ok":True,"result":{}})
+        with self.assertRaises(ValueError):
+            s.publish(self.db, key, "PUBLISH "+key, {"TELEGRAM_BOT_TOKEN":"123:abc"}, send)
+        self.assertEqual(s.get(self.db, key)["status"], "unknown")
+    def test_bundle_target_date_and_invalid_media(self):
+        bundle = {"text":"hello","due":"2027-01-02T10:00:00Z",
+                  "targets":[{"platform":"manual","destination":"VK","due":"2027-01-03T10:00:00Z"},
+                             {"platform":"manual","destination":"LinkedIn","media":42}]}
+        with self.assertRaises(ValueError): s.add_bundle(self.db, bundle)
+        self.assertEqual(s.export(self.db), [])
+        bundle["targets"][1]["media"] = []
+        keys = s.add_bundle(self.db, bundle)
+        self.assertEqual(s.get(self.db, keys[0])["due"], "2027-01-03T10:00:00+00:00")
+        self.assertEqual(s.get(self.db, keys[1])["due"], "2027-01-02T10:00:00+00:00")
     def test_page_form_and_escaping(self):
         from html.parser import HTMLParser
         class FormParser(HTMLParser):
