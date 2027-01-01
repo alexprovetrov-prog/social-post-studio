@@ -1,0 +1,8 @@
+{
+  "text": "Пример публикации. Замените текст перед отправкой.",
+  "targets": [
+    {"platform": "telegram", "destination": "@your_channel"},
+    {"platform": "mastodon", "destination": "https://social.example.org", "text": "Пример для Mastodon."},
+    {"platform": "manual", "destination": "VK", "text": "Пример для ручной публикации во ВКонтакте."}
+  ]
+}
